@@ -42,12 +42,14 @@ body <- dashboardBody(
       box(width = 12,
           h3("Estadísticas de las Variables Cuantitativas"),
           verbatimTextOutput("estadi"),
-          box(width = 12, 
+          box(width = 12,
               plotOutput("corre"),
               conditionalPanel(
                 condition = "input.nominales == true",
                 selectInput("catVar", "Seleccione la variable categórica para Colorear Grafico:", choices = NULL)
-              )
+              ),
+              h3("Matriz de Correlación"),
+              DTOutput("cor_matrix")
           ),
           conditionalPanel(
             condition = "input.nominales == true",
@@ -191,18 +193,18 @@ ui <- dashboardPage(
      req(input$file)
      tryCatch({
        # Ajustes según la entrada de la variable categórica
-       if (input$nominales != FALSE && input$catVar !="Ninguna") {
+       if (input$nominales != FALSE && input$catVar != "Ninguna") {
          colorVar <- input$catVar
          # Creación del gráfico Diagrama de pares con ggpairs
          ggpairs(datos(),
                  title = "Diagrama de pares", axisLabels = "show",
                  aes(color = factores()[[colorVar]], alpha = 0.5),
-                 lower = list(continuous = "smooth") )
+                 lower = list(continuous = "smooth"))
        } else {
          # Creación del gráfico Diagrama de pares con ggpairs
          ggpairs(datos(),
                  title = "Diagrama de pares", axisLabels = "show",
-                 lower = list(continuous = "smooth") )
+                 lower = list(continuous = "smooth"))
        }
      }, error = function(e) {
        showModal(modalDialog(
@@ -211,7 +213,28 @@ ui <- dashboardPage(
          easyClose = TRUE
        ))
      })
-   }) 
+   })
+
+   # Mostrar matriz de correlación en formato de tabla interactiva
+   output$cor_matrix <- DT::renderDataTable({
+     req(input$file)
+     validate(need(ncol(datos()) > 1, "Se requieren al menos dos variables numéricas para calcular correlaciones."))
+     tryCatch({
+       cor_mat <- stats::cor(datos(), use = "pairwise.complete.obs")
+       DT::datatable(
+         round(cor_mat, 3),
+         options = list(pageLength = ncol(cor_mat), dom = 't'),
+         rownames = TRUE
+       )
+     }, error = function(e) {
+       showModal(modalDialog(
+         title = "Error al generar la matriz de correlación",
+         paste("Se ha producido un error al calcular la matriz de correlación:", e$message),
+         easyClose = TRUE
+       ))
+       NULL
+     })
+   })
    
    # Renderiza gráficos de barras para las distribuciones de las variables categóricas.
    output$bar_char <- renderPlot({
